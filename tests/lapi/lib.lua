@@ -19,6 +19,8 @@ local function lua_version()
     return lua_name, version
 end
 
+local is_luajit = lua_version() == "LuaJIT"
+
 local function version_ge(version1, version2)
     if version1.major ~= version2.major then
         return version1.major > version2.major
@@ -284,6 +286,29 @@ local function bitwise_op(op_name)
     end
 end
 
+-- The function returns a bitwise operation by its `bit` library name.
+-- On LuaJIT it returns the implementation from the `bit` library, on
+-- PUC Rio Lua it falls back to an emulation built on the bitwise
+-- operators.
+---@param op_name string
+---@return function
+local function bitop(op_name)
+    if is_luajit then
+        local fn = assert(bit[op_name])
+        ---@cast fn function
+        return fn
+    end
+    local operators = {
+        band = "&",
+        bor = "|",
+        bxor = "~",
+        bnot = "~",
+        lshift = "<<",
+        rshift = ">>",
+    }
+    return bitwise_op(assert(operators[op_name]))
+end
+
 ---@param x number
 ---@param y number
 ---@return number
@@ -467,10 +492,12 @@ end
 return {
     approx_equal = approx_equal,
     arrays_equal = arrays_equal,
+    bitop = bitop,
     bitwise_op = bitwise_op,
     has_mm = has_mm,
     is_file_exist = is_file_exist,
     is_inf = is_inf,
+    is_luajit = is_luajit,
     is_nan = is_nan,
     loadstring = loadstring,
     lua_current_version_ge_than = lua_current_version_ge_than,
