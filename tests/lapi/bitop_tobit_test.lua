@@ -18,11 +18,28 @@ local tobit = bit.tobit
 local function TestOneInput(buf)
     local fdp = luzer.FuzzedDataProvider(buf)
     test_lib.random_misc_settings(fdp)
-    local MAX_INT = test_lib.MAX_INT
-    local MIN_INT = test_lib.MIN_INT
-    local x = fdp:consume_integer(MIN_INT, MAX_INT)
+    local x
+    if fdp:consume_boolean() then
+        x = fdp:consume_integer(test_lib.MIN_INT, test_lib.MAX_INT)
+    else
+        x = fdp:consume_number(test_lib.MIN_INT64, test_lib.MAX_INT64)
+    end
     local res = tobit(x)
     assert(type(res) == "number")
+
+    -- Idempotence.
+    assert(tobit(res) == res)
+
+    -- Integer result in 32-bit range.
+    assert(math.floor(res) == res)
+    assert(res >= test_lib.MIN_INT and res <= test_lib.MAX_INT)
+
+    -- Already in range: identity after floor.
+    if not test_lib.is_nan(x)
+       and math.floor(x) == x
+       and x >= test_lib.MIN_INT and x <= test_lib.MAX_INT then
+        assert(res == x)
+    end
 end
 
 local args = {
