@@ -31,9 +31,27 @@ local function TestOneInput(buf, _size)
     for _, idx in ipairs(indices) do
         local old_v = tbl[idx]
         local old_len = #tbl
-        assert(table.remove(tbl, idx) == old_v)
-        if old_len > 0 and idx >= 1 and idx <= old_len then
+        if idx >= 1 and idx <= old_len then
+            -- Common in-bounds case for all Lua versions.
+            assert(table.remove(tbl, idx) == old_v)
             assert(#tbl == old_len - 1)
+        elseif test_lib.lua_current_version_ge_than(5, 2) then
+            -- PUC Rio Lua 5.2+ accepts positions in [1, #tbl + 1]
+            -- and raises "position out of bounds" otherwise.
+            if idx == old_len + 1 then
+                assert(table.remove(tbl, idx) == old_v)
+                assert(#tbl == old_len)
+            else
+                local ok, err = pcall(table.remove, tbl, idx)
+                assert(not ok)
+                assert(type(err) == "string")
+                assert(err:find("position out of bounds", 1, true))
+                assert(#tbl == old_len)
+            end
+        else
+            -- Lua 5.1 and LuaJIT ignore out-of-bounds positions.
+            assert(table.remove(tbl, idx) == nil)
+            assert(#tbl == old_len)
         end
     end
 end
