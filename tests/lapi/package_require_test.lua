@@ -38,6 +38,11 @@ local function TestOneInput(buf)
     package.cpath = cpath
 
     local module_name = fdp:consume_string(MAX_STR_LEN)
+    -- `require` uses C API functions that treat the module name as a
+    -- NUL-terminated string, so a name with an embedded NUL is stored
+    -- in `package.loaded` under the truncated key.
+    local nul = module_name:find("\0", 1, true)
+    local loaded_name = nul and module_name:sub(1, nul - 1) or module_name
     -- If there is any error loading or running the module, or if
     -- it cannot find any loader for the module, then require
     -- signals an error,
@@ -46,11 +51,11 @@ local function TestOneInput(buf)
     if ok then
         -- Require caches the module in package.loaded and returns
         -- it.
-        assert(package.loaded[module_name] == result)
+        assert(package.loaded[loaded_name] == result)
     else
         -- On failure require must not leave the module in
         -- package.loaded.
-        assert(not package.loaded[module_name])
+        assert(not package.loaded[loaded_name])
     end
 
     -- Teardown.
