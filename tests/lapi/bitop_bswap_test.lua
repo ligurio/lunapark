@@ -14,6 +14,8 @@ if test_lib.lua_version() ~= "LuaJIT" then
 end
 
 local bswap = bit.bswap
+local tobit = bit.tobit
+local bnot = bit.bnot
 
 local function TestOneInput(buf)
     local fdp = luzer.FuzzedDataProvider(buf)
@@ -23,6 +25,12 @@ local function TestOneInput(buf)
     local x = fdp:consume_integer(MIN_INT, MAX_INT)
     local res = bswap(x)
     assert(type(res) == "number")
+
+    -- Involution.
+    assert(bswap(res) == tobit(x))
+
+    -- bswap commutes with bnot.
+    assert(bswap(bnot(x)) == bnot(bswap(x)))
 end
 
 local args = {

@@ -8,12 +8,9 @@ Synopsis: bit.bnot(x)
 local luzer = require("luzer")
 local test_lib = require("lib")
 
-local bnot
-if test_lib.lua_version() == "LuaJIT" then
-    bnot = bit.bnot
-else
-    bnot = test_lib.bitwise_op("~")
-end
+local is_luajit = test_lib.is_luajit
+
+local bnot = test_lib.bitop("bnot")
 
 local function TestOneInput(buf)
     local fdp = luzer.FuzzedDataProvider(buf)
@@ -28,6 +25,14 @@ local function TestOneInput(buf)
     --
     -- 1. https://www.lua.org/manual/5.2/manual.html
     assert(bnot(x) == (-1 - x))
+
+    -- Involution.
+    local double_not = bnot(bnot(x))
+    if is_luajit then
+        assert(double_not == bit.tobit(x))
+    else
+        assert(double_not == x)
+    end
 end
 
 local args = {
