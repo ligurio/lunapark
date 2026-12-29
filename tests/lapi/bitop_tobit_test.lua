@@ -15,6 +15,11 @@ end
 
 local tobit = bit.tobit
 
+-- LuaJIT documents the result as undefined for ±Inf, NaN and numbers
+-- outside the range of ±2^51, see
+-- https://bitop.luajit.org/semantics.html#undefined
+local MAX_BITOP_INPUT = 2 ^ 51
+
 local function TestOneInput(buf)
     local fdp = luzer.FuzzedDataProvider(buf)
     test_lib.random_misc_settings(fdp)
@@ -22,7 +27,7 @@ local function TestOneInput(buf)
     if fdp:consume_boolean() then
         x = fdp:consume_integer(test_lib.MIN_INT, test_lib.MAX_INT)
     else
-        x = fdp:consume_number(test_lib.MIN_INT64, test_lib.MAX_INT64)
+        x = fdp:consume_number(-MAX_BITOP_INPUT, MAX_BITOP_INPUT)
     end
     local res = tobit(x)
     assert(type(res) == "number")
@@ -35,8 +40,7 @@ local function TestOneInput(buf)
     assert(res >= test_lib.MIN_INT and res <= test_lib.MAX_INT)
 
     -- Already in range: identity after floor.
-    if not test_lib.is_nan(x)
-       and math.floor(x) == x
+    if math.floor(x) == x
        and x >= test_lib.MIN_INT and x <= test_lib.MAX_INT then
         assert(res == x)
     end
